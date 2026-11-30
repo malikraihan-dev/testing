@@ -1,21 +1,21 @@
-import { getPostBySlug, getAllPosts } from "@/lib/blog";
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { getPostBySlug, getAllPosts } from "@/lib/blog";
+import { projects } from "@/data/projects";
+import { profile } from "@/data/profile";
+import { formatDate } from "@/lib/format";
 
 export async function generateStaticParams() {
-  const posts = getAllPosts();
-  return posts.map((p) => ({ slug: p.slug }));
+  return getAllPosts().map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const post = await getPostBySlug(slug);
-  if (!post) return { title: "Not Found" };
-  return {
-    title: post.title + " — Malik",
-    description: post.description,
-  };
+  if (!post) return { title: "Tidak ditemukan" };
+  return { title: post.title, description: post.description };
 }
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -23,69 +23,86 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const post = await getPostBySlug(slug);
   if (!post) notFound();
 
+  const all = getAllPosts();
+  const index = all.findIndex((p) => p.slug === slug);
+  const newer = index > 0 ? all[index - 1] : null;
+  const older = index >= 0 && index < all.length - 1 ? all[index + 1] : null;
+  const project = projects.find((p) => p.postSlug === slug);
+
   return (
-    <main style={{ background: "#0c0c0c", minHeight: "100vh", paddingTop: "80px" }}>
-
-      {/* Header artikel */}
-      <div style={{ padding: "64px 48px 48px 48px", borderBottom: "1px solid #1a1a1a", maxWidth: "760px" }}>
-        <Link href="/blog" className="blog-back-link" style={{
-          fontFamily: "var(--font-mono)", fontSize: "9px",
-          textDecoration: "none", letterSpacing: "0.15em", textTransform: "uppercase",
-          display: "inline-block", marginBottom: "32px"
-        }}>
-          ← Blog
-        </Link>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "20px", flexWrap: "wrap" }}>
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: "9px", color: "#444", letterSpacing: "0.1em" }}>
-            {post.date}
-          </span>
-          <span style={{ color: "#333" }}>·</span>
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: "9px", color: "#444", letterSpacing: "0.1em" }}>
-            {post.readTime} read
-          </span>
-          {post.tags.map((tag) => (
-            <span key={tag} style={{
-              fontFamily: "var(--font-mono)", fontSize: "8px", color: "#555",
-              border: "1px solid #1a1a1a", padding: "2px 8px",
-              letterSpacing: "0.1em", textTransform: "uppercase"
-            }}>
-              {tag}
-            </span>
-          ))}
+    <main id="main" tabIndex={-1}>
+      <header className="page-head">
+        <div className="wrap wrap-narrow">
+          <Link href="/blog" className="back-link">
+            <ArrowLeft aria-hidden="true" />
+            Semua tulisan
+          </Link>
+          <div className="page-meta" style={{ marginTop: 28 }}>
+            {post.date && (
+              <time className="meta-item" dateTime={post.date}>
+                {formatDate(post.date)}
+              </time>
+            )}
+            <span className="meta-item">{post.readTime} read</span>
+            <ul className="chips">
+              {post.tags.map((tag) => (
+                <li key={tag}>
+                  <span className="chip">{tag}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <h1 className="page-title article-title">{post.title}</h1>
+          <p className="page-lead">{post.description}</p>
         </div>
+      </header>
 
-        <h1 style={{ fontSize: "clamp(28px, 4vw, 44px)", fontWeight: 700, color: "#e8e8e8", letterSpacing: "-0.02em", lineHeight: 1.15, marginBottom: "16px" }}>
-          {post.title}
-        </h1>
-        <p style={{ fontSize: "14px", color: "#555", lineHeight: 1.7 }}>
-          {post.description}
-        </p>
+      <div className="wrap wrap-narrow article">
+        <article className="prose" dangerouslySetInnerHTML={{ __html: post.content }} />
+
+        <aside className="author" aria-label="Tentang penulis">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/foto.jpg" alt="" width={56} height={56} />
+          <div>
+            <p className="author-name">{profile.fullName}</p>
+            <p className="author-text">
+              {profile.program}, {profile.campus}. Menulis tentang ML, IoT, dan otomasi.
+            </p>
+          </div>
+          <Link href="/#contact" className="btn btn-ghost">
+            Hubungi
+          </Link>
+        </aside>
+
+        {(project || newer || older) && (
+          <nav className="next-grid after-article" aria-label="Bacaan lanjutan">
+            {project && (
+              <Link href={`/projects/${project.slug}`} className="card card-link next-card" data-spot>
+                <div className="card-body">
+                  <span className="kicker">Case study terkait</span>
+                  <span className="card-title">{project.title}</span>
+                  <span className="card-cta push">
+                    Buka case study
+                    <ArrowUpRight aria-hidden="true" />
+                  </span>
+                </div>
+              </Link>
+            )}
+            {[older, newer].filter(Boolean).map((p) => (
+              <Link key={p!.slug} href={`/blog/${p!.slug}`} className="card card-link next-card" data-spot>
+                <div className="card-body">
+                  <span className="kicker">{p === older ? "Tulisan sebelumnya" : "Tulisan berikutnya"}</span>
+                  <span className="card-title">{p!.title}</span>
+                  <span className="card-cta push">
+                    Baca
+                    <ArrowUpRight aria-hidden="true" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </nav>
+        )}
       </div>
-
-      {/* Konten artikel */}
-      <div
-        style={{ padding: "48px 48px 80px 48px", maxWidth: "720px" }}
-        dangerouslySetInnerHTML={{ __html: post.content }}
-      />
-
-      {/* CSS untuk konten markdown */}
-      <style>{`
-        main p { font-size: 14px; color: #888; line-height: 1.85; margin-bottom: 20px; }
-        main h2 { font-size: 22px; font-weight: 700; color: #e8e8e8; margin: 40px 0 16px; letter-spacing: -0.01em; }
-        main h3 { font-size: 17px; font-weight: 600; color: #ccc; margin: 32px 0 12px; }
-        main code { font-family: var(--font-mono); font-size: 12px; background: #111; color: #e8e8e8; padding: 2px 6px; border: 1px solid #1a1a1a; }
-        main pre { background: #111; border: 1px solid #1a1a1a; padding: 20px 24px; margin: 24px 0; overflow-x: auto; }
-        main pre code { background: none; border: none; padding: 0; font-size: 12px; line-height: 1.7; }
-        main ul, main ol { color: #888; font-size: 14px; line-height: 1.85; padding-left: 20px; margin-bottom: 20px; }
-        main li { margin-bottom: 6px; }
-        main blockquote { border-left: 2px solid #2a2a2a; padding: 12px 0 12px 20px; margin: 24px 0; }
-        main blockquote p { color: #555; font-style: italic; margin: 0; }
-        main a { color: #e8e8e8; text-decoration: underline; text-decoration-color: #2a2a2a; }
-        main hr { border: none; border-top: 1px solid #1a1a1a; margin: 40px 0; }
-        main strong { color: #e8e8e8; font-weight: 600; }
-      `}</style>
-
     </main>
   );
 }

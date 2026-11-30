@@ -1,140 +1,195 @@
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import { projects, getProjectBySlug } from "@/data/projects";
+import { getAllPosts } from "@/lib/blog";
+import { pad2 } from "@/lib/format";
+import FlowDiagram from "@/components/FlowDiagram";
+import TechChip from "@/components/TechChip";
 
-// Generate satu halaman statis per project saat build.
+// Satu halaman statis per project saat build.
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
 }
 
-export function generateMetadata({ params }: { params: { slug: string } }) {
-  const project = getProjectBySlug(params.slug);
-  if (!project) return {};
-  return {
-    title: `${project.title} — Malik`,
-    description: project.tagline,
-  };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const project = getProjectBySlug(slug);
+  if (!project) return { title: "Tidak ditemukan" };
+  return { title: project.title, description: project.tagline };
 }
 
-export default function ProjectCaseStudyPage({
-  params,
-}: {
-  params: { slug: string };
-}) {
-  const project = getProjectBySlug(params.slug);
+export default async function ProjectCaseStudyPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const project = getProjectBySlug(slug);
   if (!project) notFound();
 
+  const index = projects.findIndex((p) => p.slug === slug);
+  const next = projects[(index + 1) % projects.length];
+  const post = project.postSlug ? getAllPosts().find((p) => p.slug === project.postSlug) : undefined;
+
+  const blocks: { id: string; title: string; body: ReactNode }[] = [
+    { id: "masalah", title: "Masalah", body: <p className="cs-text">{project.problem}</p> },
+    { id: "pendekatan", title: "Pendekatan", body: <p className="cs-text">{project.approach}</p> },
+    {
+      id: "arsitektur",
+      title: "Arsitektur",
+      body: (
+        <ol className="steps">
+          {project.architecture.map((step, i) => (
+            <li key={step} className="step">
+              <span className="step-num">{pad2(i + 1)}</span>
+              <span className="step-text">{step}</span>
+            </li>
+          ))}
+        </ol>
+      ),
+    },
+  ];
+
+  if (project.result.length > 0) {
+    blocks.push({
+      id: "hasil",
+      title: "Hasil",
+      body: (
+        <ul className="results">
+          {project.result.map((r) => (
+            <li key={r}>
+              <Check aria-hidden="true" />
+              <span>{r}</span>
+            </li>
+          ))}
+        </ul>
+      ),
+    });
+  }
+
   return (
-    <main className="mx-auto max-w-3xl px-6 py-20 sm:py-28">
-      <Link
-        href="/#projects"
-        className="text-sm text-foreground/50 hover:text-foreground"
-      >
-        ← Kembali ke Project
-      </Link>
-
-      <h1 className="mt-6 text-3xl font-semibold sm:text-4xl">
-        {project.title}
-      </h1>
-      <p className="mt-3 text-lg text-foreground/60">{project.tagline}</p>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {project.stack.map((tech) => (
-          <span
-            key={tech}
-            className="rounded-full bg-foreground/5 px-3 py-1 text-xs text-foreground/70"
-          >
-            {tech}
-          </span>
-        ))}
-      </div>
-
-      {(project.demoUrl || project.repoUrl) && (
-        <div className="mt-6 flex gap-4 text-sm">
-          {project.demoUrl && (
-            <a
-              href={project.demoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-foreground/80"
-            >
-              Demo ↗
-            </a>
-          )}
-          {project.repoUrl && (
-            <a
-              href={project.repoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-foreground/80"
-            >
-              Source ↗
-            </a>
-          )}
-        </div>
-      )}
-
-      <section className="mt-16 space-y-14">
-        <div>
-          <p className="mb-2 text-xs uppercase tracking-widest text-foreground/50">
-            01 // Masalah
+    <main id="main" tabIndex={-1}>
+      <header className="page-head">
+        <div className="wrap">
+          <Link href="/#projects" className="back-link">
+            <ArrowLeft aria-hidden="true" />
+            Semua project
+          </Link>
+          <p className="kicker sec-kicker">
+            <span className="sec-num">Case Study {project.num}</span>
+            <span className="sec-rule" aria-hidden="true" />
+            <span>{project.category}</span>
           </p>
-          <p className="text-foreground/80 leading-relaxed">
-            {project.problem}
-          </p>
-        </div>
-
-        <div>
-          <p className="mb-2 text-xs uppercase tracking-widest text-foreground/50">
-            02 // Pendekatan
-          </p>
-          <p className="text-foreground/80 leading-relaxed">
-            {project.approach}
-          </p>
-        </div>
-
-        <div>
-          <p className="mb-2 text-xs uppercase tracking-widest text-foreground/50">
-            03 // Arsitektur
-          </p>
-          <ol className="space-y-2">
-            {project.architecture.map((step, i) => (
-              <li key={i} className="flex gap-3 text-foreground/80">
-                <span className="text-foreground/40">{String(i + 1).padStart(2, "0")}</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <div>
-          <p className="mb-2 text-xs uppercase tracking-widest text-foreground/50">
-            04 // Hasil
-          </p>
-          <ul className="space-y-2">
-            {project.result.map((r, i) => (
-              <li key={i} className="flex gap-3 text-foreground/80">
-                <span className="text-foreground/40">—</span>
-                <span>{r}</span>
+          <h1 className="page-title">{project.title}</h1>
+          <p className="page-lead">{project.tagline}</p>
+          <ul className="chips page-meta" aria-label="Tech stack">
+            {project.stack.map((t) => (
+              <li key={t}>
+                <TechChip name={t} />
               </li>
             ))}
           </ul>
+
+          {(project.demoUrl || project.repoUrl) && (
+            <div className="cs-actions">
+              {project.demoUrl && (
+                <a href={project.demoUrl} target="_blank" rel="noreferrer" className="btn btn-primary">
+                  Buka Demo
+                  <ArrowUpRight className="btn-arrow-up" aria-hidden="true" />
+                </a>
+              )}
+              {project.repoUrl && (
+                <a href={project.repoUrl} target="_blank" rel="noreferrer" className="btn btn-ghost">
+                  Lihat Source Code
+                  <ArrowUpRight className="btn-arrow-up" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          )}
+
+          <div className="cs-visual">
+            <div className="viz">
+              <FlowDiagram spec={project.diagram} />
+            </div>
+            {project.metrics && project.metrics.length > 0 && (
+              <dl className="cs-metrics">
+                {project.metrics.map((m) => (
+                  <div key={m.label} className="cs-metric">
+                    <dt>{m.label}</dt>
+                    <dd>{m.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
         </div>
+      </header>
+
+      <div className="wrap">
+        {blocks.map((b, i) => (
+          <section key={b.id} className="cs-block" aria-labelledby={`cs-${b.id}`}>
+            <div className="cs-label">
+              <span className="card-num">{pad2(i + 1)}</span>
+              <h2 id={`cs-${b.id}`}>{b.title}</h2>
+            </div>
+            <div>{b.body}</div>
+          </section>
+        ))}
 
         {project.images && project.images.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {project.images.map((src, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={i}
-                src={src}
-                alt={`${project.title} screenshot ${i + 1}`}
-                className="rounded-xl border border-foreground/10"
-              />
-            ))}
-          </div>
+          <section className="cs-block" aria-labelledby="cs-galeri">
+            <div className="cs-label">
+              <span className="card-num">{pad2(blocks.length + 1)}</span>
+              <h2 id="cs-galeri">Galeri</h2>
+            </div>
+            <div className="cs-gallery">
+              {project.images.map((src, i) => (
+                <figure key={src}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={`${project.title}, tangkapan layar ${i + 1}`} loading="lazy" />
+                </figure>
+              ))}
+            </div>
+          </section>
         )}
-      </section>
+
+        <nav className="next-grid cs-next" aria-label="Bacaan lanjutan">
+          {post && (
+            <Link href={`/blog/${post.slug}`} className="card card-link next-card" data-spot>
+              <div className="card-body">
+                <span className="kicker">Proses lengkapnya di blog</span>
+                <span className="card-title">{post.title}</span>
+                <span className="card-cta push">
+                  Baca tulisan
+                  <ArrowUpRight aria-hidden="true" />
+                </span>
+              </div>
+            </Link>
+          )}
+          {next && next.slug !== project.slug && (
+            <Link href={`/projects/${next.slug}`} className="card card-link next-card" data-spot>
+              <div className="card-body">
+                <span className="kicker">Project berikutnya · {next.num}</span>
+                <span className="card-title">{next.title}</span>
+                <p className="card-text">{next.tagline}</p>
+                <span className="card-cta push">
+                  Buka case study
+                  <ArrowUpRight aria-hidden="true" />
+                </span>
+              </div>
+            </Link>
+          )}
+        </nav>
+
+        <div className="cta-strip" style={{ marginTop: "clamp(48px, 6vw, 80px)" }}>
+          <p className="cta-strip-title">
+            Butuh sistem seperti ini? <span className="muted">Mari diskusikan.</span>
+          </p>
+          <Link href="/#contact" className="btn btn-primary">
+            Hubungi Saya
+            <ArrowRight className="btn-arrow" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }
