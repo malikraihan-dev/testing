@@ -1,36 +1,34 @@
-"use client";
+import Link from "next/link";
+import { ArrowUp } from "lucide-react";
+import { profile } from "@/data/profile";
 
 export default function Footer() {
+  const year = new Date().getFullYear();
+
   return (
-    <footer style={{
-      borderTop: "1px solid #1a1a1a",
-      padding: "20px 48px",
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      flexWrap: "wrap",
-      gap: "12px",
-      marginBottom: 0,
-    }}>
-      <span style={{
-        fontFamily: "var(--font-mono)", fontSize: "9px", color: "#444",
-        letterSpacing: "0.15em", textTransform: "uppercase"
-      }}>
-        © 2025 Malik. All Rights Reserved.
-      </span>
-      <div style={{ display: "flex", gap: "24px" }}>
-        {["LinkedIn", "Archive", "RSS"].map((l) => (
-          <a key={l} href="#" style={{
-            fontFamily: "var(--font-mono)", fontSize: "9px", color: "#444",
-            textDecoration: "none", letterSpacing: "0.1em", textTransform: "uppercase",
-            transition: "color 0.2s"
-          }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.color = "#e8e8e8"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.color = "#444"; }}
-          >
-            {l}
-          </a>
-        ))}
+    <footer className="footer">
+      <div className="wrap">
+        <span className="footer-mark" aria-hidden="true">
+          MALIK
+        </span>
+        <div className="footer-bar">
+          <p className="footer-copy">
+            © {year} {profile.fullName} · Dibangun dengan Next.js di Bogor
+          </p>
+          <nav className="footer-links" aria-label="Tautan footer">
+            <a href={profile.github.url} target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
+            <a href={profile.linkedin.url} target="_blank" rel="noopener noreferrer">
+              LinkedIn
+            </a>
+            <Link href="/blog">Blog</Link>
+            <a href="#main">
+              Ke atas
+              <ArrowUp aria-hidden="true" />
+            </a>
+          </nav>
+        </div>
       </div>
     </footer>
   );
