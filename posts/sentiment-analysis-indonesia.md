@@ -93,4 +93,4 @@ Iterasi pertama saya pakai model sederhana dengan data berkualitas bagus — has
 
 ---
 
-*Tertarik dengan project ini? Hubungi saya lewat [kontak](#contact) atau cek kodenya di GitHub.*
+*Tertarik dengan project ini? Hubungi saya lewat [kontak](/#contact) atau cek kodenya di GitHub.*
