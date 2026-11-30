@@ -8,100 +8,76 @@ function lerp(current: number, target: number, factor: number) {
   return current + (target - current) * factor;
 }
 
+// Kursor custom (titik + cincin). Hanya aktif untuk mouse/trackpad dan saat
+// pengunjung tidak memilih "reduce motion". Di atas link, cincin membesar dan jadi hijau.
 export default function CustomCursor() {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const dotRef = useRef<HTMLDivElement | null>(null);
   const ringRef = useRef<HTMLDivElement | null>(null);
-  const animationFrameRef = useRef<number | null>(null);
+  const frameRef = useRef<number | null>(null);
   const targetRef = useRef({ x: 0, y: 0, hover: false, visible: false });
-  const currentRef = useRef({
-    dotX: 0,
-    dotY: 0,
-    ringX: 0,
-    ringY: 0,
-    dotOpacity: 0,
-    ringSize: 32,
-  });
+  const currentRef = useRef({ dotX: 0, dotY: 0, ringX: 0, ringY: 0, dotOpacity: 0, ringOpacity: 0, ringSize: 32 });
+
   useEffect(() => {
-    const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+    const fine = window.matchMedia("(pointer: fine)").matches;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!fine || reduce) return;
 
-    if (isCoarsePointer) {
-      return;
-    }
-
-    if (rootRef.current) {
-      rootRef.current.style.display = "block";
-    }
-
-    const previousBodyCursor = document.body.style.cursor;
-    const previousHtmlCursor = document.documentElement.style.cursor;
-    document.body.style.cursor = "none";
-    document.documentElement.style.cursor = "none";
+    const root = document.documentElement;
+    root.classList.add("has-custom-cursor");
+    if (rootRef.current) rootRef.current.style.display = "block";
 
     const onPointerMove = (event: PointerEvent) => {
-      targetRef.current.x = event.clientX;
-      targetRef.current.y = event.clientY;
-      targetRef.current.visible = true;
-      targetRef.current.hover = event.target instanceof Element && !!event.target.closest(HOVER_SELECTOR);
+      const t = targetRef.current;
+      t.x = event.clientX;
+      t.y = event.clientY;
+      t.visible = true;
+      t.hover = event.target instanceof Element && !!event.target.closest(HOVER_SELECTOR);
     };
-
-    const onPointerLeave = () => {
+    const onLeave = () => {
       targetRef.current.visible = false;
       targetRef.current.hover = false;
     };
 
-    const onPointerEnter = (event: PointerEvent) => {
-      targetRef.current.x = event.clientX;
-      targetRef.current.y = event.clientY;
-      targetRef.current.visible = true;
-    };
-
     const animate = () => {
-      const dotEl = dotRef.current;
-      const ringEl = ringRef.current;
+      const c = currentRef.current;
+      const t = targetRef.current;
+      c.dotX = lerp(c.dotX, t.x, 0.28);
+      c.dotY = lerp(c.dotY, t.y, 0.28);
+      c.ringX = lerp(c.ringX, t.x, 0.14);
+      c.ringY = lerp(c.ringY, t.y, 0.14);
+      c.dotOpacity = lerp(c.dotOpacity, t.visible && !t.hover ? 1 : 0, 0.2);
+      c.ringOpacity = lerp(c.ringOpacity, t.visible ? 1 : 0, 0.2);
+      c.ringSize = lerp(c.ringSize, t.hover ? 52 : 32, 0.18);
 
-      const current = currentRef.current;
-      const target = targetRef.current;
-
-      current.dotX = lerp(current.dotX, target.x, 0.24);
-      current.dotY = lerp(current.dotY, target.y, 0.24);
-      current.ringX = lerp(current.ringX, target.x, 0.12);
-      current.ringY = lerp(current.ringY, target.y, 0.12);
-      current.dotOpacity = lerp(current.dotOpacity, target.visible && !target.hover ? 1 : 0, 0.2);
-      current.ringSize = lerp(current.ringSize, target.hover ? 48 : 32, 0.18);
-
-      if (dotEl) {
-        const dotSize = 8;
-        dotEl.style.opacity = current.dotOpacity.toFixed(3);
-        dotEl.style.transform = `translate3d(${current.dotX - dotSize / 2}px, ${current.dotY - dotSize / 2}px, 0)`;
+      const dot = dotRef.current;
+      const ring = ringRef.current;
+      if (dot) {
+        dot.style.opacity = c.dotOpacity.toFixed(3);
+        dot.style.transform = `translate3d(${c.dotX - 3}px, ${c.dotY - 3}px, 0)`;
       }
-
-      if (ringEl) {
-        const ringSize = current.ringSize;
-        ringEl.style.width = `${ringSize}px`;
-        ringEl.style.height = `${ringSize}px`;
-        ringEl.style.transform = `translate3d(${current.ringX - ringSize / 2}px, ${current.ringY - ringSize / 2}px, 0)`;
+      if (ring) {
+        ring.style.opacity = c.ringOpacity.toFixed(3);
+        ring.style.width = `${c.ringSize}px`;
+        ring.style.height = `${c.ringSize}px`;
+        ring.style.borderColor = t.hover ? "rgba(74, 222, 128, 0.9)" : "rgba(232, 232, 232, 0.55)";
+        ring.style.background = t.hover ? "rgba(74, 222, 128, 0.08)" : "transparent";
+        ring.style.transform = `translate3d(${c.ringX - c.ringSize / 2}px, ${c.ringY - c.ringSize / 2}px, 0)`;
       }
-
-      animationFrameRef.current = window.requestAnimationFrame(animate);
+      frameRef.current = window.requestAnimationFrame(animate);
     };
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerenter", onPointerEnter, { passive: true });
-    window.addEventListener("pointerleave", onPointerLeave, { passive: true });
-    animationFrameRef.current = window.requestAnimationFrame(animate);
+    document.addEventListener("pointerleave", onLeave);
+    window.addEventListener("blur", onLeave);
+    frameRef.current = window.requestAnimationFrame(animate);
 
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerenter", onPointerEnter);
-      window.removeEventListener("pointerleave", onPointerLeave);
-
-      if (animationFrameRef.current !== null) {
-        window.cancelAnimationFrame(animationFrameRef.current);
-      }
-
-      document.body.style.cursor = previousBodyCursor;
-      document.documentElement.style.cursor = previousHtmlCursor;
+      document.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("blur", onLeave);
+      if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
+      root.classList.remove("has-custom-cursor");
     };
   }, []);
 
@@ -117,13 +93,12 @@ export default function CustomCursor() {
           position: "fixed",
           left: 0,
           top: 0,
-          width: "8px",
-          height: "8px",
+          width: "6px",
+          height: "6px",
           borderRadius: "9999px",
-          background: "#ffffff",
+          background: "#4ade80",
           opacity: 0,
           willChange: "transform, opacity",
-          mixBlendMode: "normal",
         }}
       />
       <div
@@ -135,11 +110,10 @@ export default function CustomCursor() {
           width: "32px",
           height: "32px",
           borderRadius: "9999px",
-          border: "1px solid rgba(255, 255, 255, 0.9)",
-          background: "transparent",
-          opacity: 1,
+          border: "1px solid rgba(232, 232, 232, 0.55)",
+          opacity: 0,
           willChange: "transform, width, height",
-          boxSizing: "border-box",
+          transition: "border-color 0.2s, background-color 0.2s",
         }}
       />
     </div>
